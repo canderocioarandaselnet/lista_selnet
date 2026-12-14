@@ -69,6 +69,7 @@ export default function Home() {
         if (json.tier) setUserTier(json.tier);
         if (json.niveles) setAuthorizedTiers(json.niveles);
         if (json.isAdmin !== undefined) setIsAdmin(json.isAdmin);
+        if (json.managerRole !== undefined) setManagerRole(json.managerRole);
         if (json.email) setUserEmail(json.email);
         if (json.fecha_stock) setFechaStock(json.fecha_stock);
         setAuthStatus('ready');
