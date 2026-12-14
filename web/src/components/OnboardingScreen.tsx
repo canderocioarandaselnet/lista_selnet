@@ -2,20 +2,55 @@
 
 import React, { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { VENDEDORES, getVendedorNombre } from '@/lib/vendedores';
 
 interface OnboardingScreenProps {
   userEmail: string;
+  vendedorEmail?: string | null;
   onRefresh: () => void;
 }
 
-export default function OnboardingScreen({ userEmail, onRefresh }: OnboardingScreenProps) {
+export default function OnboardingScreen({
+  userEmail,
+  vendedorEmail: initialVendedor,
+  onRefresh,
+}: OnboardingScreenProps) {
   const [checking, setChecking] = useState(false);
+  const [selectedVendedor, setSelectedVendedor] = useState(initialVendedor || '');
+  const [savedVendedor, setSavedVendedor] = useState(initialVendedor || '');
+  const [savingVendedor, setSavingVendedor] = useState(false);
+  const [vendedorMsg, setVendedorMsg] = useState<string | null>(null);
   const supabase = createClient();
 
   const handleCheckStatus = async () => {
     setChecking(true);
     await onRefresh();
     setTimeout(() => setChecking(false), 800);
+  };
+
+  const handleSaveVendedor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedVendedor) return;
+    try {
+      setSavingVendedor(true);
+      setVendedorMsg(null);
+      const res = await fetch('/api/auth/update-vendedor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vendedor_email: selectedVendedor }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        setSavedVendedor(selectedVendedor);
+        setVendedorMsg('Vendedor asignado correctamente. Tu solicitud fue enviada.');
+      } else {
+        setVendedorMsg(json.error || 'No se pudo guardar el vendedor.');
+      }
+    } catch {
+      setVendedorMsg('Error de conexión al guardar vendedor.');
+    } finally {
+      setSavingVendedor(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -54,9 +89,42 @@ export default function OnboardingScreen({ userEmail, onRefresh }: OnboardingScr
             </div>
           </div>
 
+          {/* Selección de Vendedor (especialmente útil si ingresó con Google) */}
+          <form onSubmit={handleSaveVendedor} className="onboarding-vendedor-box">
+            <label className="onboarding-vendedor-label">
+              {savedVendedor
+                ? `Vendedor asignado: ${getVendedorNombre(savedVendedor)}`
+                : 'Selecciona tu vendedor de Selnet para agilizar la aprobación:'}
+            </label>
+            <div className="onboarding-vendedor-row">
+              <select
+                value={selectedVendedor}
+                onChange={(e) => setSelectedVendedor(e.target.value)}
+                disabled={savingVendedor}
+                className="auth-select"
+                required
+              >
+                <option value="">Selecciona tu vendedor...</option>
+                {VENDEDORES.map((v) => (
+                  <option key={v.email} value={v.email}>
+                    {v.nombre} ({v.email})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                disabled={savingVendedor || !selectedVendedor || selectedVendedor === savedVendedor}
+                className="btn-save-vendedor"
+              >
+                {savingVendedor ? 'Guardando...' : savedVendedor ? 'Actualizar' : 'Confirmar'}
+              </button>
+            </div>
+            {vendedorMsg && <p className="onboarding-vendedor-msg">{vendedorMsg}</p>}
+          </form>
+
           <p className="onboarding-note">
-            Apenas un administrador apruebe tu solicitud desde el panel de control, podrás acceder inmediatamente a
-            todo el catálogo y consultar stock y precios oficiales.
+            Apenas tu vendedor o un administrador apruebe tu solicitud desde el panel de control, podrás acceder
+            inmediatamente a todo el catálogo y consultar stock y precios oficiales.
           </p>
         </div>
 

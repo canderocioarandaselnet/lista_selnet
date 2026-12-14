@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Bell, UserPlus, LogIn, Clock, ChevronRight, RefreshCw, X, ShieldAlert } from 'lucide-react';
+import { getVendedorNombre } from '@/lib/vendedores';
 
 interface PendienteUser {
   id: string;
@@ -12,6 +13,7 @@ interface PendienteUser {
   empresa?: string;
   cuit?: string;
   nombre_contacto?: string;
+  vendedor_email?: string | null;
 }
 
 interface LoginLog {
@@ -184,6 +186,9 @@ export const AdminNotifications: React.FC<AdminNotificationsProps> = ({ onOpenAd
                         ) : null}
                         {user.nombre_contacto ? (
                           <div className="notif-contact-row">👤 {user.nombre_contacto}</div>
+                        ) : null}
+                        {user.vendedor_email ? (
+                          <div className="notif-contact-row">🏷️ Vendedor: {getVendedorNombre(user.vendedor_email)}</div>
                         ) : null}
                         <p className="notif-item-desc">
                           Esperando asignación de nivel de precios

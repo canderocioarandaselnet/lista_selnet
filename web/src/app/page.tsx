@@ -12,6 +12,7 @@ import AdminAccessModal from '@/components/AdminAccessModal';
 import { InitialLoader } from '@/components/InitialLoader';
 import { ProductTableSkeleton } from '@/components/ProductTableSkeleton';
 import { createClient } from '@/lib/supabase/client';
+import { isAdminEmail, isVendedorEmail } from '@/lib/vendedores';
 
 export default function Home() {
   const [authStatus, setAuthStatus] = useState<'checking' | 'unauthenticated' | 'pending_approval' | 'ready'>('checking');
@@ -20,7 +21,9 @@ export default function Home() {
   const [userTier, setUserTier] = useState<UserTier>('gold');
   const [authorizedTiers, setAuthorizedTiers] = useState<UserTier[]>(['gold']);
   const [userEmail, setUserEmail] = useState<string>('');
+  const [userVendedorEmail, setUserVendedorEmail] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [managerRole, setManagerRole] = useState<'admin' | 'vendedor' | null>(null);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
 
   const [filters, setFilters] = useState<CatalogoFilters>({
@@ -91,16 +94,21 @@ export default function Home() {
 
       const u = json.user;
       setUserEmail(u.email);
+      setUserVendedorEmail(u.vendedor_email || null);
 
       if (u.estado === 'pendiente') {
         setAuthStatus('pending_approval');
         return;
       }
 
-      const isUserAdmin = u.rol === 'admin' || u.email === 'canderocioaranda.selnet@gmail.com';
-      setIsAdmin(isUserAdmin);
+      const isUserAdmin = u.rol === 'admin' || isAdminEmail(u.email);
+      const isUserVendedor = !isUserAdmin && (u.rol === 'vendedor' || isVendedorEmail(u.email));
+      const canManageAccess = isUserAdmin || isUserVendedor;
 
-      const tiers: UserTier[] = isUserAdmin
+      setIsAdmin(canManageAccess);
+      setManagerRole(isUserAdmin ? 'admin' : isUserVendedor ? 'vendedor' : null);
+
+      const tiers: UserTier[] = canManageAccess
         ? ['gold', 'ruby', 'platinum', 'black', 'diamond', 'interna']
         : (u.niveles && u.niveles.length > 0 ? u.niveles : ['gold']);
 
@@ -288,7 +296,13 @@ export default function Home() {
 
   // 3. Pantalla de Onboarding (si está registrado pero pendiente de asignación de nivel)
   if (authStatus === 'pending_approval') {
-    return <OnboardingScreen userEmail={userEmail} onRefresh={checkAuth} />;
+    return (
+      <OnboardingScreen
+        userEmail={userEmail}
+        vendedorEmail={userVendedorEmail}
+        onRefresh={checkAuth}
+      />
+    );
   }
 
   // 4. Portal Principal (Usuario activo con niveles autorizados)
@@ -384,12 +398,13 @@ export default function Home() {
         </main>
       </div>
 
-      {/* Modal de Gestión Centralizada de Accesos (Solo para Admins) */}
+      {/* Modal de Gestión Centralizada de Accesos (Admins y Vendedores) */}
       {isAdmin && (
         <AdminAccessModal
           isOpen={isAdminModalOpen}
           onClose={() => setIsAdminModalOpen(false)}
           currentUserEmail={userEmail}
+          userRole={managerRole || 'admin'}
         />
       )}
     </div>

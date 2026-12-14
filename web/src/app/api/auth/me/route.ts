@@ -3,9 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { Profile, UserTier } from '@/types';
 
-const ADMIN_EMAILS = [
-  'canderocioaranda.selnet@gmail.com',
-];
+import { isAdminEmail, isVendedorEmail } from '@/lib/vendedores';
 
 const ALL_TIERS: UserTier[] = ['gold', 'ruby', 'platinum', 'black', 'diamond', 'interna'];
 
@@ -32,9 +30,12 @@ export async function GET() {
       .maybeSingle();
 
     if (profileData) {
-      // Si es admin conocido, forzar permisos completos
-      const isAdmin = ADMIN_EMAILS.includes(email) || profileData.rol === 'admin';
-      const niveles: UserTier[] = isAdmin
+      // Si es admin o vendedor conocido, resolver permisos completos
+      const isAdmin = isAdminEmail(email) || profileData.rol === 'admin';
+      const isVendedor = !isAdmin && (isVendedorEmail(email) || profileData.rol === 'vendedor');
+      const hasFullCatalog = isAdmin || isVendedor;
+
+      const niveles: UserTier[] = hasFullCatalog
         ? ALL_TIERS
         : (profileData.niveles && profileData.niveles.length > 0
             ? profileData.niveles
@@ -45,8 +46,8 @@ export async function GET() {
       const safeProfile: Profile = {
         id: profileData.id,
         email: profileData.email,
-        rol: isAdmin ? 'admin' : (profileData.rol || 'cliente'),
-        estado: isAdmin ? 'activo' : (profileData.estado || 'activo'),
+        rol: isAdmin ? 'admin' : isVendedor ? 'vendedor' : (profileData.rol || 'cliente'),
+        estado: hasFullCatalog ? 'activo' : (profileData.estado || 'activo'),
         niveles,
         nivel_activo: nivelActivo,
         primer_login: profileData.primer_login,
@@ -59,6 +60,7 @@ export async function GET() {
         apellido: profileData.apellido,
         nombre_contacto: profileData.nombre_contacto,
         telefono: profileData.telefono,
+        vendedor_email: profileData.vendedor_email || null,
         creado_el: profileData.creado_el,
       };
 
@@ -66,11 +68,15 @@ export async function GET() {
     }
 
     // 2. Si no tiene perfil aún (primer login post-oauth), resolverlo
-    const isAdmin = ADMIN_EMAILS.includes(email);
-    let rol: 'admin' | 'cliente' = isAdmin ? 'admin' : 'cliente';
-    let estado: 'activo' | 'pendiente' | 'inactivo' = isAdmin ? 'activo' : 'pendiente';
-    let niveles: UserTier[] = isAdmin ? ALL_TIERS : [];
-    let nivelActivo: UserTier = isAdmin ? 'interna' : 'gold';
+    const isAdmin = isAdminEmail(email);
+    const isVendedor = !isAdmin && isVendedorEmail(email);
+    const hasFullCatalog = isAdmin || isVendedor;
+
+    let rol: 'admin' | 'vendedor' | 'cliente' = isAdmin ? 'admin' : isVendedor ? 'vendedor' : 'cliente';
+    let estado: 'activo' | 'pendiente' | 'inactivo' = hasFullCatalog ? 'activo' : 'pendiente';
+    let niveles: UserTier[] = hasFullCatalog ? ALL_TIERS : [];
+    let nivelActivo: UserTier = hasFullCatalog ? 'interna' : 'gold';
+    let vendedorEmail: string | null = null;
 
     // Chequear si existe en accesos_precargados
     const { data: precargado } = await admin
@@ -84,6 +90,7 @@ export async function GET() {
       estado = precargado.estado || 'activo';
       niveles = precargado.niveles && precargado.niveles.length > 0 ? precargado.niveles : ['gold'];
       nivelActivo = niveles[0];
+      vendedorEmail = precargado.vendedor_email || null;
     }
 
     const meta = user.user_metadata || {};
@@ -96,6 +103,7 @@ export async function GET() {
       apellido: meta.apellido || null,
       nombre_contacto: meta.nombre_contacto || `${meta.nombre || ''} ${meta.apellido || ''}`.trim() || null,
       empresa: meta.empresa || null,
+      vendedor_email: meta.vendedor_email ? String(meta.vendedor_email).trim().toLowerCase() : vendedorEmail,
       rol,
       estado,
       niveles,

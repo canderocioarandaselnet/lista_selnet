@@ -3,11 +3,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Building2, User, ShieldAlert } from 'lucide-react';
 import { UsuarioAdminItem, UserTier, UserRole, UserStatus } from '@/types';
+import { VENDEDORES, getVendedorNombre } from '@/lib/vendedores';
 
 interface AdminAccessModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUserEmail: string;
+  userRole?: 'admin' | 'vendedor';
 }
 
 interface PendingTierConfirmation {
@@ -26,7 +28,17 @@ const ALL_TIERS: { id: UserTier; label: string; color: string }[] = [
   { id: 'interna', label: 'INTERNA', color: 'tier-interna' },
 ];
 
-export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: AdminAccessModalProps) {
+export default function AdminAccessModal({
+  isOpen,
+  onClose,
+  currentUserEmail,
+  userRole = 'admin',
+}: AdminAccessModalProps) {
+  const isRoleAdmin = userRole === 'admin';
+  const availableTiers = isRoleAdmin
+    ? ALL_TIERS
+    : ALL_TIERS.filter((t) => t.id !== 'interna');
+
   const [usuarios, setUsuarios] = useState<UsuarioAdminItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -38,6 +50,7 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
   const [newEmail, setNewEmail] = useState('');
   const [newNiveles, setNewNiveles] = useState<UserTier[]>(['gold']);
   const [newRol, setNewRol] = useState<UserRole>('cliente');
+  const [newVendedorEmail, setNewVendedorEmail] = useState('');
   const [newNotas, setNewNotas] = useState('');
   const [createLoading, setCreateLoading] = useState(false);
 
@@ -207,6 +220,7 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
           niveles: newNiveles,
           rol: newRol,
           estado: 'activo',
+          vendedor_email: isRoleAdmin && newRol === 'cliente' && newVendedorEmail ? newVendedorEmail : undefined,
           notas: newNotas,
         }),
       });
@@ -255,6 +269,9 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
       const cuitClean = (u.cuit || '').replace(/\D/g, '');
       const cuitMatch = cleanS.length >= 3 && cuitClean.includes(cleanS);
       const notasMatch = (u.notas || '').toLowerCase().includes(s);
+      const vendedorMatch =
+        (u.vendedor_email || '').toLowerCase().includes(s) ||
+        getVendedorNombre(u.vendedor_email).toLowerCase().includes(s);
 
       return (
         emailMatch ||
@@ -264,7 +281,8 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
         contactoMatch ||
         fullNameMatch ||
         cuitMatch ||
-        notasMatch
+        notasMatch ||
+        vendedorMatch
       );
     });
   }, [usuarios, search, isSearching]);
@@ -523,8 +541,17 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
                         <div className="user-email-wrap">
                           <span className="user-email-text">{u.email}</span>
                           {u.rol === 'admin' && <span className="badge-admin">ADMIN</span>}
+                          {u.rol === 'vendedor' && <span className="badge-vendedor">VENDEDOR</span>}
                           {u.is_precargado && <span className="badge-precargado">Importado BQ</span>}
                         </div>
+
+                        {u.vendedor_email && (
+                          <div className="user-vendedor-row">
+                            <span className="user-vendedor-pill">
+                              Vendedor: <strong>{getVendedorNombre(u.vendedor_email)}</strong>
+                            </span>
+                          </div>
+                        )}
 
                         {u.empresa && (
                           <div className="user-company-badge-row">
@@ -568,7 +595,7 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
                       {/* Niveles Multinivel interactivos */}
                       <td className="col-tiers">
                         <div className="tiers-chips-group">
-                          {ALL_TIERS.map((tier) => {
+                          {availableTiers.map((tier) => {
                             const isAuthorized = u.niveles.includes(tier.id);
                             return (
                               <button
@@ -665,7 +692,7 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
                 <div className="form-group">
                   <label>Niveles Comerciales Autorizados</label>
                   <div className="tier-checkboxes-grid">
-                    {ALL_TIERS.map((t) => (
+                    {availableTiers.map((t) => (
                       <label key={t.id} className="tier-checkbox-item">
                         <input
                           type="checkbox"
@@ -685,13 +712,35 @@ export default function AdminAccessModal({ isOpen, onClose, currentUserEmail }: 
                   </div>
                 </div>
 
-                <div className="form-group">
-                  <label>Rol de Usuario</label>
-                  <select value={newRol} onChange={(e) => setNewRol(e.target.value as UserRole)}>
-                    <option value="cliente">Cliente Mayorista</option>
-                    <option value="admin">Administrador (Control total)</option>
-                  </select>
-                </div>
+                {isRoleAdmin && (
+                  <>
+                    <div className="form-group">
+                      <label>Rol de Usuario</label>
+                      <select value={newRol} onChange={(e) => setNewRol(e.target.value as UserRole)}>
+                        <option value="cliente">Cliente Mayorista</option>
+                        <option value="vendedor">Vendedor Selnet</option>
+                        <option value="admin">Administrador (Control total)</option>
+                      </select>
+                    </div>
+
+                    {newRol === 'cliente' && (
+                      <div className="form-group">
+                        <label>Vendedor Asignado (Opcional)</label>
+                        <select
+                          value={newVendedorEmail}
+                          onChange={(e) => setNewVendedorEmail(e.target.value)}
+                        >
+                          <option value="">Sin vendedor asignado</option>
+                          {VENDEDORES.map((v) => (
+                            <option key={v.email} value={v.email}>
+                              {v.nombre} ({v.email})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </>
+                )}
 
                 <div className="form-group">
                   <label>Notas / Empresa (Opcional)</label>

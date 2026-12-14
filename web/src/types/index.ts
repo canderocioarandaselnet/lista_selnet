@@ -1,5 +1,5 @@
 export type UserTier = 'diamond' | 'black' | 'platinum' | 'ruby' | 'gold' | 'interna';
-export type UserRole = 'admin' | 'cliente';
+export type UserRole = 'admin' | 'vendedor' | 'cliente';
 export type UserStatus = 'activo' | 'pendiente' | 'inactivo';
 
 export interface Profile {
@@ -21,6 +21,7 @@ export interface Profile {
   apellido?: string;
   nombre_contacto?: string;
   telefono?: string;
+  vendedor_email?: string | null;
   creado_el?: string;
 }
 
@@ -42,6 +43,7 @@ export interface UsuarioAdminItem {
   nombre?: string;
   apellido?: string;
   nombre_contacto?: string;
+  vendedor_email?: string | null;
   notas?: string;
   is_precargado?: boolean;
 }

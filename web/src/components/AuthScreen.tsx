@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { CheckCircle2, AlertCircle, RefreshCw, Building2 } from 'lucide-react';
+import { VENDEDORES } from '@/lib/vendedores';
 
 interface AuthScreenProps {
   onSuccess: () => void;
@@ -16,6 +17,7 @@ export default function AuthScreen({ onSuccess }: AuthScreenProps) {
   const [apellido, setApellido] = useState('');
   const [cuit, setCuit] = useState('');
   const [empresa, setEmpresa] = useState('');
+  const [vendedorEmail, setVendedorEmail] = useState('');
   const [cuitLoading, setCuitLoading] = useState(false);
   const [cuitVerified, setCuitVerified] = useState(false);
   const [cuitError, setCuitError] = useState<string | null>(null);
@@ -120,6 +122,11 @@ export default function AuthScreen({ onSuccess }: AuthScreenProps) {
         setErrorMsg('Por favor ingresa el nombre de la empresa o razón social');
         return;
       }
+
+      if (!vendedorEmail) {
+        setErrorMsg('Por favor selecciona tu vendedor asignado en Selnet');
+        return;
+      }
     }
 
     try {
@@ -139,6 +146,7 @@ export default function AuthScreen({ onSuccess }: AuthScreenProps) {
               nombre_contacto: fullName,
               cuit: cleanCuit || null,
               empresa: empresa.trim(),
+              vendedor_email: vendedorEmail,
             },
           },
         });
@@ -336,6 +344,25 @@ export default function AuthScreen({ onSuccess }: AuthScreenProps) {
                   disabled={loading}
                   className={cuitVerified ? 'input-highlight' : ''}
                 />
+              </div>
+
+              {/* Vendedor asignado en Selnet */}
+              <div className="auth-field">
+                <label>Vendedor asignado en Selnet</label>
+                <select
+                  value={vendedorEmail}
+                  onChange={(e) => setVendedorEmail(e.target.value)}
+                  required
+                  disabled={loading}
+                  className="auth-select"
+                >
+                  <option value="">Selecciona tu vendedor...</option>
+                  {VENDEDORES.map((v) => (
+                    <option key={v.email} value={v.email}>
+                      {v.nombre} ({v.email})
+                    </option>
+                  ))}
+                </select>
               </div>
             </>
           )}

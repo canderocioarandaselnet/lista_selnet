@@ -1,57 +1,48 @@
 import { NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { verifyManager } from '@/lib/auth/roles';
 import { UsuarioAdminItem, UserTier } from '@/types';
 
-const ADMIN_EMAILS = [
-  'canderocioaranda.selnet@gmail.com',
-];
+const CLIENT_ALLOWED_TIERS: UserTier[] = ['gold', 'ruby', 'platinum', 'black', 'diamond'];
 
-async function verifyAdmin() {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user || !user.email) return null;
-
-  const email = user.email.trim().toLowerCase();
-  if (ADMIN_EMAILS.includes(email)) return { user, email, isAdmin: true };
-
-  const admin = createAdminClient();
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('rol')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  if (profile?.rol === 'admin') return { user, email, isAdmin: true };
-
-  return null;
+function sanitizeVendedorNiveles(niveles: UserTier[]): UserTier[] {
+  const filtered = niveles.filter((t) => CLIENT_ALLOWED_TIERS.includes(t));
+  return filtered.length > 0 ? filtered : ['gold'];
 }
 
 export async function GET() {
   try {
-    const auth = await verifyAdmin();
+    const auth = await verifyManager();
     if (!auth) {
       return NextResponse.json({ ok: false, error: 'Acceso no autorizado' }, { status: 403 });
     }
 
     const admin = createAdminClient();
 
-    // 1. Obtener perfiles registrados
-    const { data: profiles, error: pErr } = await admin
+    // 1. Obtener perfiles registrados (Admin ve todos; Vendedor ve solo los suyos)
+    let profilesQuery = admin
       .from('profiles')
       .select('*')
       .order('creado_el', { ascending: false });
 
+    if (auth.isVendedor) {
+      profilesQuery = profilesQuery.ilike('vendedor_email', auth.email);
+    }
+
+    const { data: profiles, error: pErr } = await profilesQuery;
     if (pErr) throw pErr;
 
-    // 2. Obtener precargados
-    const { data: precargados, error: pcErr } = await admin
+    // 2. Obtener precargados (Admin ve todos; Vendedor ve solo los suyos)
+    let precargadosQuery = admin
       .from('accesos_precargados')
       .select('*')
       .order('creado_el', { ascending: false });
+
+    if (auth.isVendedor) {
+      precargadosQuery = precargadosQuery.ilike('vendedor_email', auth.email);
+    }
+
+    const { data: precargados, error: pcErr } = await precargadosQuery;
 
     if (pcErr && pcErr.code !== '42P01') {
       console.warn('Error accesos_precargados:', pcErr);
@@ -88,6 +79,7 @@ export async function GET() {
         nombre: p.nombre,
         apellido: p.apellido,
         nombre_contacto: p.nombre_contacto || `${p.nombre || ''} ${p.apellido || ''}`.trim() || undefined,
+        vendedor_email: p.vendedor_email || null,
         creado_el: p.creado_el || p.primer_login || new Date().toISOString(),
         asignado_por: p.asignado_por,
         is_precargado: false,
@@ -103,6 +95,7 @@ export async function GET() {
           rol: pc.rol || 'cliente',
           estado: pc.estado || 'activo',
           niveles: pc.niveles || ['gold'],
+          vendedor_email: pc.vendedor_email || null,
           creado_el: pc.creado_el,
           notas: pc.notas,
           is_precargado: true,
@@ -119,7 +112,12 @@ export async function GET() {
       en_linea: items.filter((i) => i.en_linea).length,
     };
 
-    return NextResponse.json({ ok: true, usuarios: items, stats });
+    return NextResponse.json({
+      ok: true,
+      currentUserRole: auth.role,
+      usuarios: items,
+      stats,
+    });
   } catch (error: any) {
     console.error('Error en GET /api/admin/usuarios:', error);
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
@@ -128,13 +126,13 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const auth = await verifyAdmin();
+    const auth = await verifyManager();
     if (!auth) {
       return NextResponse.json({ ok: false, error: 'Acceso no autorizado' }, { status: 403 });
     }
 
     const body = await request.json();
-    const { id, email, niveles, estado, rol } = body;
+    const { id, email, niveles, estado, rol, vendedor_email } = body;
 
     if (!email) {
       return NextResponse.json({ ok: false, error: 'Email requerido' }, { status: 400 });
@@ -146,15 +144,45 @@ export async function PATCH(request: Request) {
 
     // Si es un perfil registrado en profiles
     if (id && !id.startsWith('pre_')) {
+      if (auth.isVendedor) {
+        const { data: targetProfile } = await admin
+          .from('profiles')
+          .select('id, vendedor_email, rol')
+          .eq('id', id)
+          .maybeSingle();
+
+        if (!targetProfile || (targetProfile.vendedor_email || '').toLowerCase() !== auth.email) {
+          return NextResponse.json(
+            { ok: false, error: 'Solo puedes gestionar clientes asignados a tu cuenta' },
+            { status: 403 }
+          );
+        }
+        if (targetProfile.rol === 'admin' || targetProfile.rol === 'vendedor') {
+          return NextResponse.json(
+            { ok: false, error: 'No tienes permisos para modificar cuentas internas' },
+            { status: 403 }
+          );
+        }
+      }
+
       const updateData: any = {
         actualizado_el: now,
         nivel_asignado_el: now,
         asignado_por: auth.email,
       };
 
-      if (niveles && Array.isArray(niveles)) updateData.niveles = niveles;
+      if (niveles && Array.isArray(niveles)) {
+        updateData.niveles = auth.isVendedor ? sanitizeVendedorNiveles(niveles) : niveles;
+      }
       if (estado) updateData.estado = estado;
-      if (rol) updateData.rol = rol;
+
+      // Solo admin puede cambiar rol o reasignar vendedor
+      if (auth.isAdmin) {
+        if (rol) updateData.rol = rol;
+        if (vendedor_email !== undefined) {
+          updateData.vendedor_email = vendedor_email ? String(vendedor_email).trim().toLowerCase() : null;
+        }
+      }
 
       const { data, error } = await admin
         .from('profiles')
@@ -165,7 +193,6 @@ export async function PATCH(request: Request) {
 
       if (error) throw error;
 
-      // Log de auditoría
       await admin.from('login_logs').insert({
         user_id: id,
         email: cleanEmail,
@@ -176,13 +203,35 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ ok: true, usuario: data });
     }
 
-    // Si es un precargado o nuevo
+    // Si es un precargado
+    if (auth.isVendedor) {
+      const { data: targetPre } = await admin
+        .from('accesos_precargados')
+        .select('id, vendedor_email, rol')
+        .ilike('email', cleanEmail)
+        .maybeSingle();
+
+      if (!targetPre || (targetPre.vendedor_email || '').toLowerCase() !== auth.email) {
+        return NextResponse.json(
+          { ok: false, error: 'Solo puedes gestionar clientes asignados a tu cuenta' },
+          { status: 403 }
+        );
+      }
+    }
+
     const updateData: any = {
       actualizado_el: now,
     };
-    if (niveles) updateData.niveles = niveles;
+    if (niveles && Array.isArray(niveles)) {
+      updateData.niveles = auth.isVendedor ? sanitizeVendedorNiveles(niveles) : niveles;
+    }
     if (estado) updateData.estado = estado;
-    if (rol) updateData.rol = rol;
+    if (auth.isAdmin) {
+      if (rol) updateData.rol = rol;
+      if (vendedor_email !== undefined) {
+        updateData.vendedor_email = vendedor_email ? String(vendedor_email).trim().toLowerCase() : null;
+      }
+    }
 
     await admin
       .from('accesos_precargados')
@@ -198,21 +247,25 @@ export async function PATCH(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await verifyAdmin();
+    const auth = await verifyManager();
     if (!auth) {
       return NextResponse.json({ ok: false, error: 'Acceso no autorizado' }, { status: 403 });
     }
 
-    const { email, niveles, rol, estado, notas } = await request.json();
+    const { email, niveles, rol, estado, notas, vendedor_email } = await request.json();
 
     if (!email) {
       return NextResponse.json({ ok: false, error: 'Email requerido' }, { status: 400 });
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const cleanNiveles: UserTier[] = niveles && niveles.length > 0 ? niveles : ['gold'];
-    const cleanRol = rol || 'cliente';
+    const rawNiveles: UserTier[] = niveles && niveles.length > 0 ? niveles : ['gold'];
+    const cleanNiveles: UserTier[] = auth.isVendedor ? sanitizeVendedorNiveles(rawNiveles) : rawNiveles;
+    const cleanRol = auth.isVendedor ? 'cliente' : (rol || 'cliente');
     const cleanEstado = estado || 'activo';
+    const cleanVendedor = auth.isVendedor
+      ? auth.email
+      : (vendedor_email ? String(vendedor_email).trim().toLowerCase() : null);
 
     const admin = createAdminClient();
     const now = new Date().toISOString();
@@ -224,6 +277,7 @@ export async function POST(request: Request) {
         niveles: cleanNiveles,
         rol: cleanRol,
         estado: cleanEstado,
+        vendedor_email: cleanVendedor,
         notas: notas || `Creado desde app por ${auth.email}`,
         creado_el: now,
         actualizado_el: now,
@@ -231,25 +285,38 @@ export async function POST(request: Request) {
       { onConflict: 'email' }
     );
 
-    // 2. Si el usuario ya se había registrado y estaba en profiles, actualizar su perfil de inmediato
-    await admin
+    // 2. Si el usuario ya se había registrado y estaba en profiles, actualizar su perfil
+    // Si es vendedor, solo actualizar si no pertenece a otro vendedor/rol interno
+    let profileUpdateQuery = admin
       .from('profiles')
       .update({
         niveles: cleanNiveles,
         nivel_activo: cleanNiveles[0],
         rol: cleanRol,
         estado: cleanEstado,
+        vendedor_email: cleanVendedor,
         nivel_asignado_el: now,
         asignado_por: auth.email,
         actualizado_el: now,
       })
       .ilike('email', cleanEmail);
 
+    if (auth.isVendedor) {
+      profileUpdateQuery = profileUpdateQuery.eq('rol', 'cliente');
+    }
+
+    await profileUpdateQuery;
+
     // 3. Log de auditoría
     await admin.from('login_logs').insert({
       email: cleanEmail,
       evento: 'NUEVO_ACCESO_CREADO',
-      detalles: { por: auth.email, niveles: cleanNiveles, rol: cleanRol },
+      detalles: {
+        por: auth.email,
+        niveles: cleanNiveles,
+        rol: cleanRol,
+        vendedor_email: cleanVendedor,
+      },
     });
 
     return NextResponse.json({ ok: true });

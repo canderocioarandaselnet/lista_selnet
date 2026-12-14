@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isAdminEmail, isVendedorEmail } from '@/lib/vendedores';
 import { Producto, UserTier } from '@/types';
 
 // Mock data para testing/desarrollo cuando aún no se conectan las credenciales reales
@@ -195,8 +196,7 @@ export async function GET(request: Request) {
     }
 
     const userEmail = (user.email || '').trim().toLowerCase();
-    const ADMIN_EMAILS = ['canderocioaranda.selnet@gmail.com'];
-    const isAdmin = ADMIN_EMAILS.includes(userEmail);
+    const isAdmin = isAdminEmail(userEmail);
 
     // Obtener perfil en Supabase
     const { data: profile } = await admin
@@ -205,7 +205,10 @@ export async function GET(request: Request) {
       .eq('id', user.id)
       .maybeSingle();
 
-    const estado = isAdmin ? 'activo' : (profile?.estado || 'activo');
+    const isRoleAdmin = isAdmin || profile?.rol === 'admin';
+    const isVendedor = !isRoleAdmin && (isVendedorEmail(userEmail) || profile?.rol === 'vendedor');
+    const hasManagerAccess = isRoleAdmin || isVendedor;
+    const estado = hasManagerAccess ? 'activo' : (profile?.estado || 'activo');
 
     // Si el usuario está en revisión (onboarding)
     if (estado === 'pendiente') {
@@ -223,7 +226,7 @@ export async function GET(request: Request) {
     }
 
     // Resolver Tier del usuario
-    const userNiveles: UserTier[] = isAdmin
+    const userNiveles: UserTier[] = hasManagerAccess
       ? ['gold', 'ruby', 'platinum', 'black', 'diamond', 'interna']
       : (profile?.niveles && profile.niveles.length > 0
           ? profile.niveles
@@ -232,8 +235,8 @@ export async function GET(request: Request) {
     const queryTier = searchParams.get('tier')?.toLowerCase().trim() as UserTier | null;
     let userTier: UserTier = profile?.nivel_activo || userNiveles[0] || 'gold';
 
-    // Si el usuario o admin pide ver otro tier y lo tiene autorizado
-    if (queryTier && (isAdmin || userNiveles.includes(queryTier) || userNiveles.includes('interna'))) {
+    // Si el usuario o admin/vendedor pide ver otro tier y lo tiene autorizado
+    if (queryTier && (hasManagerAccess || userNiveles.includes(queryTier) || userNiveles.includes('interna'))) {
       userTier = queryTier;
     }
 
