@@ -3,7 +3,14 @@
 -- Ejecutar en el SQL Editor de Supabase
 -- ==============================================================================
 
--- 1. Agregar columna vendedor_email en profiles y accesos_precargados
+-- 1. Actualizar CHECK constraints de rol en profiles y accesos_precargados para incluir 'vendedor'
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_rol_check;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_rol_check CHECK (rol IN ('admin', 'vendedor', 'cliente'));
+
+ALTER TABLE public.accesos_precargados DROP CONSTRAINT IF EXISTS accesos_precargados_rol_check;
+ALTER TABLE public.accesos_precargados ADD CONSTRAINT accesos_precargados_rol_check CHECK (rol IN ('admin', 'vendedor', 'cliente'));
+
+-- 2. Agregar columna vendedor_email en profiles y accesos_precargados
 ALTER TABLE public.profiles
     ADD COLUMN IF NOT EXISTS vendedor_email TEXT;
 
