@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { CheckCircle2, AlertCircle, RefreshCw, Building2 } from 'lucide-react';
-import { VENDEDORES } from '@/lib/vendedores';
+import { VendedorDropdown } from '@/components/VendedorDropdown';
 
 interface AuthScreenProps {
   onSuccess: () => void;
@@ -349,20 +349,12 @@ export default function AuthScreen({ onSuccess }: AuthScreenProps) {
               {/* Vendedor asignado en Selnet */}
               <div className="auth-field">
                 <label>Vendedor asignado en Selnet</label>
-                <select
+                <VendedorDropdown
                   value={vendedorEmail}
-                  onChange={(e) => setVendedorEmail(e.target.value)}
-                  required
+                  onChange={setVendedorEmail}
                   disabled={loading}
-                  className="auth-select"
-                >
-                  <option value="">Selecciona tu vendedor...</option>
-                  {VENDEDORES.map((v) => (
-                    <option key={v.email} value={v.email}>
-                      {v.nombre} ({v.email})
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Selecciona tu vendedor en Selnet..."
+                />
               </div>
             </>
           )}

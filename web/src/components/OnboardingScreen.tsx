@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { VENDEDORES, getVendedorNombre } from '@/lib/vendedores';
+import { getVendedorNombre } from '@/lib/vendedores';
+import { VendedorDropdown } from '@/components/VendedorDropdown';
 
 interface OnboardingScreenProps {
   userEmail: string;
@@ -97,20 +98,14 @@ export default function OnboardingScreen({
                 : 'Selecciona tu vendedor de Selnet para agilizar la aprobación:'}
             </label>
             <div className="onboarding-vendedor-row">
-              <select
-                value={selectedVendedor}
-                onChange={(e) => setSelectedVendedor(e.target.value)}
-                disabled={savingVendedor}
-                className="auth-select"
-                required
-              >
-                <option value="">Selecciona tu vendedor...</option>
-                {VENDEDORES.map((v) => (
-                  <option key={v.email} value={v.email}>
-                    {v.nombre} ({v.email})
-                  </option>
-                ))}
-              </select>
+              <div className="onboarding-vendedor-select-wrap">
+                <VendedorDropdown
+                  value={selectedVendedor}
+                  onChange={setSelectedVendedor}
+                  disabled={savingVendedor}
+                  placeholder="Selecciona tu vendedor en Selnet..."
+                />
+              </div>
               <button
                 type="submit"
                 disabled={savingVendedor || !selectedVendedor || selectedVendedor === savedVendedor}

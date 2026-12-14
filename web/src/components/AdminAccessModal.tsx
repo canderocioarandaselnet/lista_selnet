@@ -341,8 +341,12 @@ export default function AdminAccessModal({
           <div className="admin-header-title">
             <div className="admin-icon-shield">⚙️</div>
             <div>
-              <h2>Gestión Centralizada de Accesos</h2>
-              <p>Monitorea clientes en vivo, asigna niveles comerciales multinivel y aprueba nuevos registros.</p>
+              <h2>{isRoleAdmin ? 'Gestión Centralizada de Accesos' : 'Gestión de Mis Clientes'}</h2>
+              <p>
+                {isRoleAdmin
+                  ? 'Monitorea clientes en vivo, asigna niveles comerciales multinivel y aprueba nuevos registros.'
+                  : 'Visualiza únicamente los clientes que te eligieron como vendedor y asigna sus niveles comerciales.'}
+              </p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="btn-close-modal">

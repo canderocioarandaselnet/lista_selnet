@@ -6,6 +6,9 @@ export interface VendedorInfo {
 export const ADMIN_EMAILS: string[] = [
   'canderocioaranda.selnet@gmail.com',
   'aescalera@selnet-sa.com.ar',
+  'aescalera.selnet@gmail.com',
+  'cristianiammarrone@gmail.com',
+  'ciammarrone@selnet-sa.com.ar',
 ];
 
 export const VENDEDORES: VendedorInfo[] = [

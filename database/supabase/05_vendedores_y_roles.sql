@@ -25,6 +25,9 @@ INSERT INTO public.accesos_precargados (email, niveles, rol, estado, notas)
 VALUES
     ('canderocioaranda.selnet@gmail.com', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'admin', 'activo', 'Admin Selnet'),
     ('aescalera@selnet-sa.com.ar', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'admin', 'activo', 'Admin Selnet'),
+    ('aescalera.selnet@gmail.com', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'admin', 'activo', 'Admin Selnet'),
+    ('cristianiammarrone@gmail.com', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'admin', 'activo', 'Admin Selnet'),
+    ('ciammarrone@selnet-sa.com.ar', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'admin', 'activo', 'Admin Selnet'),
     ('gtonini@selnet-sa.com.ar', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'vendedor', 'activo', 'Vendedora Selnet - Georgina Tonini'),
     ('fschober@selnet-sa.com.ar', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'vendedor', 'activo', 'Vendedor Selnet - Fernando Schober'),
     ('aiervasi@selnet-sa.com.ar', ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[], 'vendedor', 'activo', 'Vendedor Selnet - Adrian Iervasi'),
@@ -45,7 +48,13 @@ SET rol = 'admin',
     estado = 'activo',
     niveles = ARRAY['gold','ruby','platinum','black','diamond','interna']::TEXT[],
     nivel_activo = 'interna'
-WHERE LOWER(email) IN ('canderocioaranda.selnet@gmail.com', 'aescalera@selnet-sa.com.ar');
+WHERE LOWER(email) IN (
+    'canderocioaranda.selnet@gmail.com',
+    'aescalera@selnet-sa.com.ar',
+    'aescalera.selnet@gmail.com',
+    'cristianiammarrone@gmail.com',
+    'ciammarrone@selnet-sa.com.ar'
+);
 
 UPDATE public.profiles
 SET rol = 'vendedor',
@@ -108,7 +117,13 @@ BEGIN
     END IF;
 
     -- Caso 1: Administradores
-    IF v_email IN ('canderocioaranda.selnet@gmail.com', 'aescalera@selnet-sa.com.ar') THEN
+    IF v_email IN (
+        'canderocioaranda.selnet@gmail.com',
+        'aescalera@selnet-sa.com.ar',
+        'aescalera.selnet@gmail.com',
+        'cristianiammarrone@gmail.com',
+        'ciammarrone@selnet-sa.com.ar'
+    ) THEN
         v_rol := 'admin';
         v_estado := 'activo';
         v_niveles := ARRAY['gold', 'ruby', 'platinum', 'black', 'diamond', 'interna'];

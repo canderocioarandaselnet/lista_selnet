@@ -2713,6 +2713,268 @@ th.th-price-active {
   align-items: center;
 }
 
+.onboarding-vendedor-select-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* =========================================================
+   VENDEDOR DROPDOWN ELEGANTE (REGISTRO / ONBOARDING)
+   ========================================================= */
+
+.vendedor-dropdown {
+  position: relative;
+  width: 100%;
+}
+
+.vendedor-dropdown.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.vendedor-dropdown-trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: left;
+  outline: none;
+}
+
+.vendedor-dropdown-trigger:hover {
+  border-color: var(--border-hover, rgba(255, 255, 255, 0.22));
+  background: var(--bg-card-hover);
+}
+
+.vendedor-dropdown-trigger.is-open {
+  border-color: var(--selnet-red);
+  box-shadow: 0 0 0 3px var(--primary-glow);
+}
+
+.vendedor-dropdown-trigger.has-value {
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+.vendedor-trigger-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vendedor-trigger-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.vendedor-trigger-placeholder {
+  color: var(--text-muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vendedor-trigger-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.vendedor-trigger-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vendedor-trigger-email {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vendedor-trigger-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vendedor-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.vendedor-clear-btn:hover {
+  background: rgba(220, 38, 38, 0.15);
+  color: var(--selnet-red);
+}
+
+.vendedor-chevron {
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.vendedor-chevron.rotated {
+  transform: rotate(180deg);
+  color: var(--selnet-red);
+}
+
+.vendedor-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+  z-index: 90;
+  overflow: hidden;
+  animation: dropdownFadeIn 0.15s ease;
+}
+
+.vendedor-options-scroll {
+  max-height: 245px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vendedor-option-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.vendedor-option-item:hover {
+  background: var(--bg-card-hover);
+}
+
+.vendedor-option-item.selected {
+  background: var(--primary-subtle);
+}
+
+.vendedor-option-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vendedor-avatar-mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.vendedor-avatar-mini.active {
+  background: var(--selnet-red);
+  border-color: var(--selnet-red);
+  color: #ffffff;
+}
+
+.vendedor-avatar-mini.neutral {
+  color: var(--text-muted);
+}
+
+.vendedor-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.vendedor-option-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vendedor-option-email {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vendedor-option-check {
+  color: var(--selnet-red);
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .vendedor-dropdown-trigger {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .vendedor-dropdown-trigger:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+[data-theme="light"] .vendedor-dropdown-panel {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+}
+
+[data-theme="light"] .vendedor-avatar-mini {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+[data-theme="light"] .vendedor-avatar-mini.active {
+  background: var(--selnet-red);
+  border-color: var(--selnet-red);
+  color: #ffffff;
+}
+
 .onboarding-vendedor-row .auth-select {
   flex: 1;
   height: 38px;
