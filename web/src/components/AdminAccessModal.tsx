@@ -130,10 +130,11 @@ export default function AdminAccessModal({
     let updatedNiveles: UserTier[];
 
     if (isCurrentlyActive) {
-      // Si ya tiene ese nivel, removerlo (pero no dejarlo vacío)
+      // Si ya tiene ese nivel, removerlo (un usuario activo no puede quedar sin niveles)
       updatedNiveles = usuario.niveles.filter((t) => t !== tierInfo.id);
-      if (updatedNiveles.length === 0) {
-        updatedNiveles = ['gold'];
+      if (updatedNiveles.length === 0 && usuario.estado === 'activo') {
+        alert('Un cliente activo debe tener al menos un nivel comercial asignado.');
+        return;
       }
     } else {
       updatedNiveles = [...usuario.niveles, tierInfo.id];
@@ -181,6 +182,11 @@ export default function AdminAccessModal({
 
   // Cambiar estado (Aprobar / Activar / Pausar)
   const handleToggleStatus = async (usuario: UsuarioAdminItem, newStatus: UserStatus) => {
+    if (newStatus === 'activo' && usuario.niveles.length === 0) {
+      alert('Antes de aprobar el acceso, selecciona al menos un nivel comercial (GOLD, RUBY, PLATINUM, BLACK o DIAMOND).');
+      return;
+    }
+
     setUsuarios((prev) =>
       prev.map((u) => (u.email === usuario.email ? { ...u, estado: newStatus } : u))
     );
@@ -194,7 +200,7 @@ export default function AdminAccessModal({
           id: usuario.id,
           email: usuario.email,
           estado: newStatus,
-          niveles: usuario.niveles.length > 0 ? usuario.niveles : ['gold'],
+          niveles: usuario.niveles,
         }),
       });
     } catch (err) {

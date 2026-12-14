@@ -68,8 +68,8 @@ export async function GET() {
         email: p.email,
         rol: p.rol || 'cliente',
         estado: p.estado || 'activo',
-        niveles: p.niveles || (p.tier ? [p.tier] : ['gold']),
-        nivel_activo: p.nivel_activo || 'gold',
+        niveles: Array.isArray(p.niveles) ? p.niveles : (p.tier ? [p.tier] : []),
+        nivel_activo: p.nivel_activo || undefined,
         primer_login: p.primer_login,
         ultimo_login: p.ultimo_login,
         ultima_actividad: lastAct,
@@ -172,9 +172,24 @@ export async function PATCH(request: Request) {
       };
 
       if (niveles && Array.isArray(niveles)) {
-        updateData.niveles = auth.isVendedor ? sanitizeVendedorNiveles(niveles) : niveles;
+        const cleanNiveles = auth.isVendedor ? sanitizeVendedorNiveles(niveles) : niveles;
+        updateData.niveles = cleanNiveles;
+        if (cleanNiveles.length > 0) {
+          updateData.nivel_activo = cleanNiveles[0];
+        }
       }
-      if (estado) updateData.estado = estado;
+      if (estado) {
+        if (estado === 'activo' && (!updateData.niveles || updateData.niveles.length === 0)) {
+          const { data: curr } = await admin.from('profiles').select('niveles').eq('id', id).maybeSingle();
+          if (!curr?.niveles || curr.niveles.length === 0) {
+            return NextResponse.json(
+              { ok: false, error: 'Debes asignar al menos un nivel comercial antes de aprobar al cliente.' },
+              { status: 400 }
+            );
+          }
+        }
+        updateData.estado = estado;
+      }
 
       // Solo admin puede cambiar rol o reasignar vendedor
       if (auth.isAdmin) {

@@ -37,9 +37,9 @@ export async function GET() {
 
       const niveles: UserTier[] = hasFullCatalog
         ? ALL_TIERS
-        : (profileData.niveles && profileData.niveles.length > 0
-            ? profileData.niveles
-            : [profileData.tier || 'gold']);
+        : Array.isArray(profileData.niveles)
+          ? profileData.niveles
+          : (profileData.tier ? [profileData.tier] : []);
 
       const nivelActivo: UserTier = profileData.nivel_activo || niveles[0] || 'gold';
 
@@ -75,7 +75,7 @@ export async function GET() {
     let rol: 'admin' | 'vendedor' | 'cliente' = isAdmin ? 'admin' : isVendedor ? 'vendedor' : 'cliente';
     let estado: 'activo' | 'pendiente' | 'inactivo' = hasFullCatalog ? 'activo' : 'pendiente';
     let niveles: UserTier[] = hasFullCatalog ? ALL_TIERS : [];
-    let nivelActivo: UserTier = hasFullCatalog ? 'interna' : 'gold';
+    let nivelActivo: UserTier | null = hasFullCatalog ? 'interna' : null;
     let vendedorEmail: string | null = null;
 
     // Chequear si existe en accesos_precargados

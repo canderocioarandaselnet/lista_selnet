@@ -10,9 +10,12 @@ ALTER TABLE public.profiles ADD CONSTRAINT profiles_rol_check CHECK (rol IN ('ad
 ALTER TABLE public.accesos_precargados DROP CONSTRAINT IF EXISTS accesos_precargados_rol_check;
 ALTER TABLE public.accesos_precargados ADD CONSTRAINT accesos_precargados_rol_check CHECK (rol IN ('admin', 'vendedor', 'cliente'));
 
--- 2. Agregar columna vendedor_email en profiles y accesos_precargados
+-- 2. Agregar columna vendedor_email en profiles y accesos_precargados, y quitar default 'gold' en niveles
 ALTER TABLE public.profiles
     ADD COLUMN IF NOT EXISTS vendedor_email TEXT;
+
+ALTER TABLE public.profiles
+    ALTER COLUMN niveles SET DEFAULT ARRAY[]::TEXT[];
 
 ALTER TABLE public.accesos_precargados
     ADD COLUMN IF NOT EXISTS vendedor_email TEXT;
@@ -159,11 +162,11 @@ BEGIN
                 v_nivel_activo := 'gold';
             END IF;
         ELSE
-            -- Caso 4: Usuario nuevo -> Queda en estado PENDIENTE de onboarding
+            -- Caso 4: Usuario nuevo -> Queda en estado PENDIENTE de onboarding sin niveles asignados
             v_rol := 'cliente';
             v_estado := 'pendiente';
-            v_niveles := ARRAY['gold']::TEXT[];
-            v_nivel_activo := 'gold';
+            v_niveles := ARRAY[]::TEXT[];
+            v_nivel_activo := NULL;
         END IF;
     END IF;
 
