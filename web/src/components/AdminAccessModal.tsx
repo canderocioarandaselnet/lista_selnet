@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Building2, User, ShieldAlert } from 'lucide-react';
 import { UsuarioAdminItem, UserTier, UserRole, UserStatus } from '@/types';
-import { VENDEDORES, getVendedorNombre } from '@/lib/vendedores';
+import { VENDEDORES, getVendedorNombre, isAdminEmail, isVendedorEmail } from '@/lib/vendedores';
 
 interface AdminAccessModalProps {
   isOpen: boolean;
@@ -42,7 +42,7 @@ export default function AdminAccessModal({
   const [usuarios, setUsuarios] = useState<UsuarioAdminItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterTab, setFilterTab] = useState<'todos' | 'en_linea' | 'pendientes' | 'activos' | 'inactivos'>('todos');
+  const [filterTab, setFilterTab] = useState<'todos' | 'en_linea' | 'pendientes' | 'activos' | 'inactivos' | 'vendedores'>('todos');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   // Modal para crear nuevo acceso
@@ -249,6 +249,7 @@ export default function AdminAccessModal({
       pendientes: usuarios.filter((u) => u.estado === 'pendiente').length,
       inactivos: usuarios.filter((u) => u.estado === 'inactivo').length,
       en_linea: usuarios.filter((u) => u.en_linea).length,
+      vendedores: usuarios.filter((u) => u.rol === 'vendedor' || isVendedorEmail(u.email)).length,
     };
   }, [usuarios]);
 
@@ -295,6 +296,7 @@ export default function AdminAccessModal({
       pendientes: searchMatchedUsers.filter((u) => u.estado === 'pendiente').length,
       inactivos: searchMatchedUsers.filter((u) => u.estado === 'inactivo').length,
       en_linea: searchMatchedUsers.filter((u) => u.en_linea).length,
+      vendedores: searchMatchedUsers.filter((u) => u.rol === 'vendedor' || isVendedorEmail(u.email)).length,
     };
   }, [searchMatchedUsers]);
 
@@ -306,6 +308,7 @@ export default function AdminAccessModal({
       if (filterTab === 'pendientes' && u.estado !== 'pendiente') return false;
       if (filterTab === 'activos' && u.estado !== 'activo') return false;
       if (filterTab === 'inactivos' && u.estado !== 'inactivo') return false;
+      if (filterTab === 'vendedores' && u.rol !== 'vendedor' && !isVendedorEmail(u.email)) return false;
       return true;
     });
 
@@ -408,6 +411,19 @@ export default function AdminAccessModal({
               {renderMetric(filteredStats.inactivos, totalStats.inactivos)}
             </span>
           </div>
+
+          {isRoleAdmin && (
+            <div
+              className={`metric-card ${filterTab === 'vendedores' ? 'selected' : ''}`}
+              onClick={() => setFilterTab('vendedores')}
+              title="Ver vendedores fijos de Selnet"
+            >
+              <span className="metric-label">Vendedores</span>
+              <span className="metric-value">
+                {renderMetric(filteredStats.vendedores, totalStats.vendedores)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Barra de Controles y Búsqueda */}
@@ -544,8 +560,11 @@ export default function AdminAccessModal({
                       <td className="col-user-info">
                         <div className="user-email-wrap">
                           <span className="user-email-text">{u.email}</span>
-                          {u.rol === 'admin' && <span className="badge-admin">ADMIN</span>}
-                          {u.rol === 'vendedor' && <span className="badge-vendedor">VENDEDOR</span>}
+                          {(u.rol === 'admin' || isAdminEmail(u.email)) && <span className="badge-admin">ADMIN</span>}
+                          {!(u.rol === 'admin' || isAdminEmail(u.email)) &&
+                            (u.rol === 'vendedor' || isVendedorEmail(u.email)) && (
+                              <span className="badge-vendedor">VENDEDOR</span>
+                            )}
                           {u.is_precargado && <span className="badge-precargado">Importado BQ</span>}
                         </div>
 
